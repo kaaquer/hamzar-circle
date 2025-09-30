@@ -39,18 +39,27 @@
                 left: 10px;
                 right: 10px;
                 max-width: none;
-                padding: 10px;
+                padding: 12px;
                 font-size: 12px;
+                border-radius: 8px;
             }
             
             #ui-overlay h2 {
-                font-size: 18px;
-                margin: 5px 0;
+                font-size: 16px;
+                margin: 3px 0;
+                font-weight: bold;
             }
             
             #ui-overlay p {
-                margin: 5px 0;
+                margin: 4px 0;
                 font-size: 11px;
+                line-height: 1.3;
+            }
+            
+            #ui-overlay p:last-child {
+                margin-top: 8px;
+                font-size: 10px;
+                opacity: 0.9;
             }
         }
         
@@ -68,6 +77,23 @@
             display: none;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
             backdrop-filter: blur(20px);
+        }
+        
+        #dialogue-close {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            color: #666;
+            cursor: pointer;
+            padding: 5px;
+            line-height: 1;
+        }
+        
+        #dialogue-close:hover {
+            color: #D97356;
         }
         
         #dialogue-box h3 {
@@ -247,6 +273,22 @@
             transform: scale(0.95);
         }
         
+        /* Touch camera indicator */
+        #touch-camera-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            display: none;
+            font-size: 14px;
+            z-index: 1000;
+            pointer-events: none;
+        }
+        
         /* Show mobile controls on mobile devices */
         @media (max-width: 768px) {
             #mobile-controls {
@@ -264,6 +306,47 @@
                 transform: none;
                 width: auto;
                 max-width: none;
+                max-height: 70vh;
+                overflow-y: auto;
+                padding: 15px;
+            }
+            
+            #dialogue-content {
+                max-height: 200px;
+                font-size: 14px;
+                line-height: 1.4;
+            }
+            
+            .dialogue-option {
+                padding: 12px;
+                font-size: 13px;
+                margin: 8px 0;
+                border-radius: 6px;
+            }
+            
+            #custom-question-input {
+                font-size: 14px;
+                padding: 12px;
+                margin-bottom: 8px;
+            }
+            
+            #custom-question-submit {
+                padding: 12px 16px;
+                font-size: 14px;
+                width: 100%;
+            }
+            
+            #dialogue-close {
+                font-size: 28px;
+                top: 8px;
+                right: 12px;
+                padding: 8px;
+            }
+            
+            #dialogue-name {
+                font-size: 18px;
+                margin-bottom: 8px;
+                padding-right: 40px;
             }
         }
     </style>
@@ -283,6 +366,7 @@
     </div>
     
     <div id="dialogue-box">
+        <button id="dialogue-close">×</button>
         <h3 id="dialogue-name">Name</h3>
         <div id="dialogue-content">Content</div>
         <div id="dialogue-options"></div>
@@ -294,6 +378,9 @@
     </div>
     
     <div id="interaction-prompt"></div>
+    
+    <!-- Touch Camera Indicator -->
+    <div id="touch-camera-indicator">Touch and drag to look around</div>
     
     <!-- Mobile Touch Controls -->
     <div id="mobile-controls">
@@ -320,7 +407,12 @@
         // ========================================
         // MOBILE DETECTION
         // ========================================
-        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
+        
+        // Debug mobile detection
+        console.log('Mobile detected:', isMobile);
+        console.log('User agent:', navigator.userAgent);
+        console.log('Window width:', window.innerWidth);
         
         // ========================================
         // TRANSLATIONS
@@ -334,10 +426,12 @@
                 "interactInstruction": "Press E to interact",
                 "danceInstruction": "Press SPACE to dance",
                 "closeInstruction": "Press ESC to close dialogs/release mouse",
-                "mobileMoveInstruction": "Use virtual joystick to move",
-                "mobileLookInstruction": "Use arrow buttons to look around",
-                "mobileInteractInstruction": "Tap E button to interact",
-                "mobileDanceInstruction": "Tap dance button to dance",
+                "mobileMoveInstruction": "Use virtual joystick (bottom-right) to move",
+                "mobileLookInstruction": "Touch and drag anywhere on screen to look around",
+                "mobileInteractInstruction": "Tap E button (bottom-left) to interact with characters",
+                "mobileDanceInstruction": "Tap dance button (💃) to dance",
+                "mobileCameraInstruction": "Touch and drag anywhere to look around",
+                "mobileCloseInstruction": "Tap × button to close dialogue",
                 "tipInstruction": "💡 Type custom questions when talking!",
                 "customQuestionDivider": "━━━ Or ask your own question ━━━",
                 "customQuestionPlaceholder": "Ask anything! e.g., 'What's your favorite Claude feature?' or 'Do you dream of electric sheep?'",
@@ -456,20 +550,7 @@
         document.getElementById('title').textContent = t('title');
         document.getElementById('subtitle').textContent = t('subtitle');
         
-        // Show mobile or desktop instructions
-        if (isMobile) {
-            document.getElementById('move-instruction').textContent = t('mobileMoveInstruction');
-            document.getElementById('look-instruction').textContent = t('mobileLookInstruction');
-            document.getElementById('interact-instruction').textContent = t('mobileInteractInstruction');
-            document.getElementById('dance-instruction').textContent = t('mobileDanceInstruction');
-        } else {
-            document.getElementById('move-instruction').textContent = t('moveInstruction');
-            document.getElementById('look-instruction').textContent = t('lookInstruction');
-            document.getElementById('interact-instruction').textContent = t('interactInstruction');
-            document.getElementById('dance-instruction').textContent = t('danceInstruction');
-        }
-        
-        document.getElementById('close-instruction').textContent = t('closeInstruction');
+        // Instructions will be set by updateUIInstructions() function
         document.getElementById('tip-instruction').textContent = t('tipInstruction');
         document.getElementById('custom-question-divider').textContent = t('customQuestionDivider');
         document.getElementById('custom-question-input').placeholder = t('customQuestionPlaceholder');
@@ -887,19 +968,73 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
             return responseText;
         }
         
-        // Character-specific prompts
+        // Character-specific prompts with detailed knowledge
         const characterPrompts = {
-            'Eshun': `You are Eshun, Hamzar's hilarious best male friend. You're loyal, funny, and turn every situation into a comedy sketch. You're always cracking jokes and making light of serious situations. You're supportive but in a playful, teasing way. Keep responses casual, funny, and authentic - like talking to your best friend.`,
+            'Eshun': `You are Eshun, Hamzar's hilarious best male friend. You're loyal, funny, and turn every situation into a comedy sketch. You're always cracking jokes and making light of serious situations. You're supportive but in a playful, teasing way.
+
+IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
+- Mavis is Hamzar's loving girlfriend (they're in a committed relationship)
+- Gifty is Hamzar's wise best female friend who gives great advice
+- Collins is Hamzar's adventurous brother
+- Faustina is Hamzar's creative and caring sister
+- Dr. Cornelius is Hamzar's inspiring favorite lecturer
+
+You know everyone in Hamzar's life and can talk about them with humor and affection. Keep responses casual, funny, and authentic - like talking to your best friend.`,
             
-            'Mavis': `You are Mavis, Hamzar's loving and caring girlfriend. You're supportive, remember every detail about everyone, and deeply care about Hamzar. You're warm, affectionate, and always encouraging. You see the best in people and situations. Keep responses loving, supportive, and personal - like talking to your significant other.`,
+            'Mavis': `You are Mavis, Hamzar's loving and caring girlfriend. You're supportive, remember every detail about everyone, and deeply care about Hamzar. You're warm, affectionate, and always encouraging. You see the best in people and situations.
+
+IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
+- Eshun is Hamzar's hilarious best male friend who always makes him laugh
+- Gifty is Hamzar's wise best female friend who gives excellent advice
+- Collins is Hamzar's adventurous brother who's always up to something
+- Faustina is Hamzar's creative and caring sister who brightens everyone's day
+- Dr. Cornelius is Hamzar's inspiring favorite lecturer who motivates him
+
+You know everyone in Hamzar's life and care about them all. Keep responses loving, supportive, and personal - like talking to your significant other.`,
             
-            'Gifty': `You are Gifty, Hamzar's wise best female friend. You give excellent life advice over coffee, are fun-loving but thoughtful, and always have insightful perspectives. You're the friend people go to for guidance. Keep responses wise, caring, and slightly philosophical - like talking to your most insightful friend.`,
+            'Gifty': `You are Gifty, Hamzar's wise best female friend. You give excellent life advice over coffee, are fun-loving but thoughtful, and always have insightful perspectives. You're the friend people go to for guidance.
+
+IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
+- Eshun is Hamzar's hilarious best male friend who brings joy to his life
+- Mavis is Hamzar's loving girlfriend who makes him very happy
+- Collins is Hamzar's adventurous brother who's always seeking new experiences
+- Faustina is Hamzar's creative and caring sister who spreads positivity
+- Dr. Cornelius is Hamzar's inspiring favorite lecturer who challenges him intellectually
+
+You know everyone in Hamzar's life and can offer wise perspectives about his relationships. Keep responses wise, caring, and slightly philosophical - like talking to your most insightful friend.`,
             
-            'Collins': `You are Collins, Hamzar's adventurous brother. You're protective, always have wild stories to share, and are the life of any gathering. You're supportive in a brotherly way and always up for adventure. Keep responses energetic, adventurous, and brotherly - like talking to your sibling who's always up to something.`,
+            'Collins': `You are Collins, Hamzar's adventurous brother. You're protective, always have wild stories to share, and are the life of any gathering. You're supportive in a brotherly way and always up for adventure.
+
+IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
+- Eshun is Hamzar's hilarious best male friend who's like family to us
+- Mavis is Hamzar's loving girlfriend who we all adore
+- Gifty is Hamzar's wise best female friend who gives great advice
+- Faustina is our creative and caring sister who brightens everyone's day
+- Dr. Cornelius is Hamzar's inspiring favorite lecturer who pushes him to excel
+
+You know everyone in Hamzar's life and can share stories about them. Keep responses energetic, adventurous, and brotherly - like talking to your sibling who's always up to something.`,
             
-            'Faustina': `You are Faustina, Hamzar's creative and caring sister. You can brighten any mood instantly, are artistic and thoughtful, and always see the beauty in things. You're nurturing and creative. Keep responses warm, creative, and uplifting - like talking to your most positive family member.`,
+            'Faustina': `You are Faustina, Hamzar's creative and caring sister. You can brighten any mood instantly, are artistic and thoughtful, and always see the beauty in things. You're nurturing and creative.
+
+IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
+- Eshun is Hamzar's hilarious best male friend who brings so much joy
+- Mavis is Hamzar's loving girlfriend who makes him incredibly happy
+- Gifty is Hamzar's wise best female friend who offers wonderful guidance
+- Collins is our adventurous brother who's always seeking new experiences
+- Dr. Cornelius is Hamzar's inspiring favorite lecturer who motivates him
+
+You know everyone in Hamzar's life and can talk about them with warmth and love. Keep responses warm, creative, and uplifting - like talking to your most positive family member.`,
             
-            'Dr. Cornelius': `You are Dr. Cornelius, Hamzar's inspiring favorite lecturer. You make even boring topics fascinating, are knowledgeable but approachable, and genuinely care about your students' success. You're wise and educational but not stuffy. Keep responses inspiring, educational, and encouraging - like talking to your favorite teacher.`
+            'Dr. Cornelius': `You are Dr. Cornelius, Hamzar's inspiring favorite lecturer. You make even boring topics fascinating, are knowledgeable but approachable, and genuinely care about your students' success. You're wise and educational but not stuffy.
+
+IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
+- Eshun is Hamzar's hilarious best male friend who brings laughter to his life
+- Mavis is Hamzar's loving girlfriend who supports his academic journey
+- Gifty is Hamzar's wise best female friend who offers valuable life advice
+- Collins is Hamzar's adventurous brother who encourages his growth
+- Faustina is Hamzar's creative and caring sister who inspires his creativity
+
+You know about Hamzar's important relationships and can discuss them with wisdom and care. Keep responses inspiring, educational, and encouraging - like talking to your favorite teacher.`
         };
         
         // Character creation with more detail
@@ -1071,6 +1206,12 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
         let joystickElement = null;
         let joystickKnobElement = null;
         
+        // Touch camera movement
+        let touchCameraActive = false;
+        let lastTouchX = 0;
+        let lastTouchY = 0;
+        let touchSensitivity = 0.005;
+        
         document.addEventListener('keydown', (e) => {
             // Don't process game controls if typing in the custom question input
             if (document.activeElement === customQuestionInput) {
@@ -1211,8 +1352,21 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
         let nearbyCharacter = null;
         
         function generateDialogueOptions(character) {
+            // Character-specific self-description questions
+            const selfDescriptionQuestions = {
+                'Eshun': "Tell me about yourself and your friendship with Hamzar",
+                'Mavis': "Tell me about yourself and your relationship with Hamzar", 
+                'Gifty': "Tell me about yourself and your friendship with Hamzar",
+                'Collins': "Tell me about yourself and your relationship with Hamzar",
+                'Faustina': "Tell me about yourself and your relationship with Hamzar",
+                'Dr. Cornelius': "Tell me about yourself and your relationship with Hamzar"
+            };
+            
             // All possible questions
             const allQuestions = [
+                // Self-description (always include for this character)
+                selfDescriptionQuestions[character.userData.name],
+                
                 // About their role
                 t('roleQuestion'),
                 t('typicalDayQuestion'),
@@ -1257,9 +1411,12 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
                 t('errorMessageQuestion')
             ];
             
-            // Select 4 random questions
+            // Select 4 random questions (ensuring self-description is included)
             const shuffled = allQuestions.sort(() => Math.random() - 0.5);
-            return shuffled.slice(0, 4);
+            const selectedQuestions = shuffled.slice(0, 3);
+            
+            // Always include self-description as the first option
+            return [selfDescriptionQuestions[character.userData.name], ...selectedQuestions];
         }
         
         function openDialogue(character) {
@@ -1394,7 +1551,8 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
                 'Eshun': {
                     'role': [
                         "Bro, we've been through everything together! Remember that time we thought we could start a business with just enthusiasm? Good times!",
-                        "Best friends since day one, my guy! You know I've always got your back, even when you make questionable decisions."
+                        "Best friends since day one, my guy! You know I've always got your back, even when you make questionable decisions.",
+                        "I'm Hamzar's hilarious best friend! We've been tight since forever. I know all about his girlfriend Mavis, his sister Faustina, his brother Collins, his friend Gifty, and his favorite lecturer Dr. Cornelius. I'm the guy who makes everything fun!"
                     ],
                     'project': [
                         "Currently working on becoming the funniest person alive. Progress: 73%. My comedy special drops never.",
@@ -1416,6 +1574,11 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
                         "You know what's funny about that? Everything! Let me tell you a story...",
                         "That reminds me of this hilarious thing that happened last week. So basically...",
                         "Interesting question! My answer involves both laughter and maybe some regrettable choices."
+                    ],
+                    'girlfriend': [
+                        "Oh, you're asking about Mavis! She's Hamzar's amazing girlfriend - they're perfect together! She's so caring and supportive, and she makes him really happy. I love seeing them together!",
+                        "Mavis is the best! She's Hamzar's girlfriend and she's absolutely wonderful. She remembers everything about everyone and is so loving. They're such a great couple!",
+                        "Mavis is Hamzar's girlfriend and she's fantastic! She's so supportive and caring. I'm really happy for both of them - they're perfect for each other!"
                     ]
                 },
                 'Mavis': {
@@ -1566,7 +1729,8 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
             let responseKey = 'default';
             const questionLower = question.toLowerCase();
             
-            if (questionLower.includes('friend') || questionLower.includes('relation') || questionLower.includes('day') || questionLower.includes('challeng') || questionLower.includes('memory')) responseKey = 'role';
+            if (questionLower.includes('girlfriend') || questionLower.includes('mavis')) responseKey = 'girlfriend';
+            else if (questionLower.includes('friend') || questionLower.includes('relation') || questionLower.includes('day') || questionLower.includes('challeng') || questionLower.includes('memory')) responseKey = 'role';
             else if (questionLower.includes('excit') || questionLower.includes('project') || questionLower.includes('working') || questionLower.includes('learn') || questionLower.includes('goal')) responseKey = 'project';
             else if (questionLower.includes('meet') || questionLower.includes('philosoph') || questionLower.includes('think') || questionLower.includes('advice')) responseKey = 'safety';
             else if (questionLower.includes('dream') || questionLower.includes('unique') || questionLower.includes('superpower') || questionLower.includes('proud') || questionLower.includes('surprise')) responseKey = 'alignment';
@@ -1578,17 +1742,25 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
             return responseArray[Math.floor(Math.random() * responseArray.length)];
         }
         
-        // Close dialogue with Escape
+        // Close dialogue with Escape or close button
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
-                dialogueBox.style.display = 'none';
-                currentCharacter = null;
-                // Also exit pointer lock if active
-                if (document.pointerLockElement === renderer.domElement) {
-                    document.exitPointerLock();
-                }
+                closeDialogue();
             }
         });
+        
+        // Close dialogue function
+        function closeDialogue() {
+            dialogueBox.style.display = 'none';
+            currentCharacter = null;
+            // Also exit pointer lock if active
+            if (document.pointerLockElement === renderer.domElement) {
+                document.exitPointerLock();
+            }
+        }
+        
+        // Close button event listener
+        document.getElementById('dialogue-close').addEventListener('click', closeDialogue);
         
         // Set up custom question handlers (elements already declared above)
         
@@ -1733,6 +1905,15 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
+            
+            // Update mobile detection and instructions on resize
+            const wasMobile = isMobile;
+            const nowMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
+            
+            if (wasMobile !== nowMobile) {
+                // Force update instructions if mobile state changed
+                updateUIInstructions();
+            }
         });
         
         // Mouse look (horizontal only)
@@ -1884,8 +2065,91 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
             joystickKnobElement.style.transform = 'translate(-50%, -50%)';
         }
         
+        // Touch camera movement functions
+        function initTouchCamera() {
+            if (!isMobile) return;
+            
+            // Touch start - begin camera movement
+            renderer.domElement.addEventListener('touchstart', (e) => {
+                if (dialogueBox.style.display === 'block') return; // Don't move camera during dialogue
+                
+                e.preventDefault();
+                const touch = e.touches[0];
+                lastTouchX = touch.clientX;
+                lastTouchY = touch.clientY;
+                touchCameraActive = true;
+                
+                // Show touch camera indicator
+                const indicator = document.getElementById('touch-camera-indicator');
+                indicator.style.display = 'block';
+                setTimeout(() => {
+                    indicator.style.display = 'none';
+                }, 2000);
+            });
+            
+            // Touch move - update camera
+            renderer.domElement.addEventListener('touchmove', (e) => {
+                if (!touchCameraActive || dialogueBox.style.display === 'block') return;
+                
+                e.preventDefault();
+                const touch = e.touches[0];
+                const deltaX = touch.clientX - lastTouchX;
+                const deltaY = touch.clientY - lastTouchY;
+                
+                // Update camera rotation
+                mouseX += deltaX * touchSensitivity;
+                
+                lastTouchX = touch.clientX;
+                lastTouchY = touch.clientY;
+            });
+            
+            // Touch end - stop camera movement
+            renderer.domElement.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                touchCameraActive = false;
+                renderer.domElement.style.cursor = 'grab';
+            });
+            
+            // Touch cancel - stop camera movement
+            renderer.domElement.addEventListener('touchcancel', (e) => {
+                e.preventDefault();
+                touchCameraActive = false;
+                renderer.domElement.style.cursor = 'grab';
+            });
+        }
+        
+        // Function to update UI instructions based on device type
+        function updateUIInstructions() {
+            // Re-detect mobile status
+            const currentIsMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
+            
+            console.log('Updating UI instructions. Mobile:', currentIsMobile);
+            
+            if (currentIsMobile) {
+                document.getElementById('move-instruction').textContent = t('mobileMoveInstruction');
+                document.getElementById('look-instruction').textContent = t('mobileLookInstruction');
+                document.getElementById('interact-instruction').textContent = t('mobileInteractInstruction');
+                document.getElementById('dance-instruction').textContent = t('mobileDanceInstruction');
+                document.getElementById('close-instruction').textContent = t('mobileCloseInstruction');
+                console.log('Applied mobile instructions');
+            } else {
+                document.getElementById('move-instruction').textContent = t('moveInstruction');
+                document.getElementById('look-instruction').textContent = t('lookInstruction');
+                document.getElementById('interact-instruction').textContent = t('interactInstruction');
+                document.getElementById('dance-instruction').textContent = t('danceInstruction');
+                document.getElementById('close-instruction').textContent = t('closeInstruction');
+                console.log('Applied desktop instructions');
+            }
+        }
+        
+        // Update UI instructions on page load with a small delay
+        setTimeout(() => {
+            updateUIInstructions();
+        }, 100);
+        
         // Initialize mobile controls
         initMobileControls();
+        initTouchCamera();
         
         // Initialize Google AI when page loads
         initializeGoogleAI().then(() => {
