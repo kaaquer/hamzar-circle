@@ -306,9 +306,11 @@
                 transform: none;
                 width: auto;
                 max-width: none;
-                max-height: 70vh;
+                max-height: 50vh;
                 overflow-y: auto;
                 padding: 15px;
+                position: fixed;
+                z-index: 10000;
             }
             
             #dialogue-content {
@@ -337,10 +339,19 @@
             }
             
             #dialogue-close {
-                font-size: 28px;
-                top: 8px;
-                right: 12px;
-                padding: 8px;
+                font-size: 32px;
+                top: 5px;
+                right: 8px;
+                padding: 10px;
+                background: rgba(255, 255, 255, 0.9);
+                border-radius: 50%;
+                width: 50px;
+                height: 50px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10001;
+                position: fixed;
             }
             
             #dialogue-name {
@@ -374,6 +385,7 @@
             <p style="margin: 5px 0; font-size: 14px; opacity: 0.8; text-align: center;" id="custom-question-divider"></p>
             <input type="text" id="custom-question-input" maxlength="200">
             <button id="custom-question-submit"></button>
+            <button id="mobile-close-dialogue" style="display: none; width: 100%; margin-top: 10px; padding: 12px; background: #ff6b6b; color: white; border: none; border-radius: 8px; font-size: 16px;">Close Dialogue</button>
         </div>
     </div>
     
@@ -874,7 +886,7 @@
         const responseCache = new Map();
         const CACHE_SIZE_LIMIT = 50; // Limit cache size to prevent memory issues
         
-        // Initialize Google AI
+        // Initialize Google AI (no API test to avoid rate limits)
         async function initializeGoogleAI() {
             try {
                 if (GOOGLE_AI_API_KEY === 'YOUR_API_KEY_HERE') {
@@ -882,33 +894,15 @@
                     return;
                 }
                 
-                // Test the API key with a simple request
-                const testResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GOOGLE_AI_API_KEY}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        contents: [{
-                            parts: [{
-                                text: "Hello"
-                            }]
-                        }]
-                    })
-                });
-                
-                if (testResponse.ok) {
-                    googleAIReady = true;
-                    console.log('Google AI initialized successfully');
-                } else {
-                    console.error('Google AI API key test failed:', testResponse.status);
-                }
+                // Just mark as ready without testing API (like Python script)
+                googleAIReady = true;
+                console.log('Google AI ready - will test on first use');
             } catch (error) {
                 console.error('Failed to initialize Google AI:', error);
             }
         }
         
-        // Generate content using Google AI API with caching
+        // Simple API call like Python version
         async function generateContent(prompt, characterName, question) {
             if (!googleAIReady) {
                 throw new Error('Google AI not initialized');
@@ -923,14 +917,15 @@
                 return responseCache.get(cacheKey);
             }
             
-            // Optimized prompt for faster processing
-            const optimizedPrompt = `${characterPrompts[characterName]}
+            // Simple prompt like Python version
+            const simplePrompt = `${characterPrompts[characterName]}
 
-Hamzar asks: "${question}"
+A curious person wants to meet Hamzar's circle and asks you: "${question}"
 
-Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
+Respond as ${characterName} in 2-3 sentences. Be authentic and engaging. You're talking to someone who wants to learn about Hamzar and his important relationships.`;
 
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GOOGLE_AI_API_KEY}`, {
+            // Simple API call without complex retry logic
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GOOGLE_AI_API_KEY}`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -938,15 +933,9 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
                 body: JSON.stringify({
                     contents: [{
                         parts: [{
-                            text: optimizedPrompt
+                            text: simplePrompt
                         }]
-                    }],
-                    generationConfig: {
-                        maxOutputTokens: 150, // Limit response length for speed
-                        temperature: 0.7, // Balanced creativity vs speed
-                        topP: 0.8,
-                        topK: 40
-                    }
+                    }]
                 })
             });
             
@@ -959,7 +948,6 @@ Respond as ${characterName} in 2-3 sentences. Be authentic and engaging.`;
             
             // Cache the response
             if (responseCache.size >= CACHE_SIZE_LIMIT) {
-                // Remove oldest entry
                 const firstKey = responseCache.keys().next().value;
                 responseCache.delete(firstKey);
             }
@@ -979,7 +967,7 @@ IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
 - Faustina is Hamzar's creative and caring sister
 - Dr. Cornelius is Hamzar's inspiring favorite lecturer
 
-You know everyone in Hamzar's life and can talk about them with humor and affection. Keep responses casual, funny, and authentic - like talking to your best friend.`,
+You know everyone in Hamzar's life and can talk about them with humor and affection. You're talking to curious visitors who want to learn about Hamzar and his important relationships. Keep responses casual, funny, and authentic - like talking to someone who wants to know about your best friend.`,
             
             'Mavis': `You are Mavis, Hamzar's loving and caring girlfriend. You're supportive, remember every detail about everyone, and deeply care about Hamzar. You're warm, affectionate, and always encouraging. You see the best in people and situations.
 
@@ -990,7 +978,7 @@ IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
 - Faustina is Hamzar's creative and caring sister who brightens everyone's day
 - Dr. Cornelius is Hamzar's inspiring favorite lecturer who motivates him
 
-You know everyone in Hamzar's life and care about them all. Keep responses loving, supportive, and personal - like talking to your significant other.`,
+You know everyone in Hamzar's life and care about them all. You're talking to curious visitors who want to learn about Hamzar and his important relationships. Keep responses loving, supportive, and personal - like talking to someone who wants to know about your boyfriend and his amazing circle.`,
             
             'Gifty': `You are Gifty, Hamzar's wise best female friend. You give excellent life advice over coffee, are fun-loving but thoughtful, and always have insightful perspectives. You're the friend people go to for guidance.
 
@@ -1001,7 +989,7 @@ IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
 - Faustina is Hamzar's creative and caring sister who spreads positivity
 - Dr. Cornelius is Hamzar's inspiring favorite lecturer who challenges him intellectually
 
-You know everyone in Hamzar's life and can offer wise perspectives about his relationships. Keep responses wise, caring, and slightly philosophical - like talking to your most insightful friend.`,
+You know everyone in Hamzar's life and can offer wise perspectives about his relationships. You're talking to curious visitors who want to learn about Hamzar and his important relationships. Keep responses wise, caring, and slightly philosophical - like talking to someone who wants to understand your dear friend and his wonderful circle.`,
             
             'Collins': `You are Collins, Hamzar's adventurous brother. You're protective, always have wild stories to share, and are the life of any gathering. You're supportive in a brotherly way and always up for adventure.
 
@@ -1012,7 +1000,7 @@ IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
 - Faustina is our creative and caring sister who brightens everyone's day
 - Dr. Cornelius is Hamzar's inspiring favorite lecturer who pushes him to excel
 
-You know everyone in Hamzar's life and can share stories about them. Keep responses energetic, adventurous, and brotherly - like talking to your sibling who's always up to something.`,
+You know everyone in Hamzar's life and can share stories about them. You're talking to curious visitors who want to learn about Hamzar and his important relationships. Keep responses energetic, adventurous, and brotherly - like talking to someone who wants to hear about your amazing brother and his incredible circle of people.`,
             
             'Faustina': `You are Faustina, Hamzar's creative and caring sister. You can brighten any mood instantly, are artistic and thoughtful, and always see the beauty in things. You're nurturing and creative.
 
@@ -1023,7 +1011,7 @@ IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
 - Collins is our adventurous brother who's always seeking new experiences
 - Dr. Cornelius is Hamzar's inspiring favorite lecturer who motivates him
 
-You know everyone in Hamzar's life and can talk about them with warmth and love. Keep responses warm, creative, and uplifting - like talking to your most positive family member.`,
+You know everyone in Hamzar's life and can talk about them with warmth and love. You're talking to curious visitors who want to learn about Hamzar and his important relationships. Keep responses warm, creative, and uplifting - like talking to someone who wants to know about your wonderful brother and the beautiful people in his life.`,
             
             'Dr. Cornelius': `You are Dr. Cornelius, Hamzar's inspiring favorite lecturer. You make even boring topics fascinating, are knowledgeable but approachable, and genuinely care about your students' success. You're wise and educational but not stuffy.
 
@@ -1034,7 +1022,7 @@ IMPORTANT KNOWLEDGE ABOUT HAMZAR'S CIRCLE:
 - Collins is Hamzar's adventurous brother who encourages his growth
 - Faustina is Hamzar's creative and caring sister who inspires his creativity
 
-You know about Hamzar's important relationships and can discuss them with wisdom and care. Keep responses inspiring, educational, and encouraging - like talking to your favorite teacher.`
+You know about Hamzar's important relationships and can discuss them with wisdom and care. You're talking to curious visitors who want to learn about Hamzar and his important relationships. Keep responses inspiring, educational, and encouraging - like talking to someone who wants to understand one of your most promising students and the wonderful people who support him.`
         };
         
         // Character creation with more detail
@@ -1424,6 +1412,11 @@ You know about Hamzar's important relationships and can discuss them with wisdom
             dialogueBox.style.display = 'block';
             dialogueName.textContent = `${character.userData.name} - ${character.userData.role}`;
             
+            // Show mobile close button on mobile
+            if (isMobile) {
+                document.getElementById('mobile-close-dialogue').style.display = 'block';
+            }
+            
             // Exit pointer lock when opening dialogue
             if (document.pointerLockElement === renderer.domElement) {
                 document.exitPointerLock();
@@ -1470,7 +1463,7 @@ You know about Hamzar's important relationships and can discuss them with wisdom
             
             // Show selected option
             dialogueContent.innerHTML += `<p><strong>${t('youLabel')}</strong> ${option}</p>`;
-            dialogueContent.innerHTML += `<p><strong>${currentCharacter.userData.name}:</strong> <span class="loading"></span> <span style="font-size: 12px; opacity: 0.7;">(Thinking...)</span></p>`;
+            dialogueContent.innerHTML += `<p><strong>${currentCharacter.userData.name}:</strong> <span class="loading"></span></p>`;
             
             // Scroll to bottom of dialogue
             dialogueContent.scrollTop = dialogueContent.scrollHeight;
@@ -1510,6 +1503,8 @@ You know about Hamzar's important relationships and can discuss them with wisdom
                 user: option,
                 response: responseText
             });
+            
+            // Clean up loading state
             
             // Update display
             dialogueContent.innerHTML = dialogueContent.innerHTML.replace(
@@ -1753,14 +1748,26 @@ You know about Hamzar's important relationships and can discuss them with wisdom
         function closeDialogue() {
             dialogueBox.style.display = 'none';
             currentCharacter = null;
+            
+            // Hide mobile close button
+            if (isMobile) {
+                document.getElementById('mobile-close-dialogue').style.display = 'none';
+            }
+            
             // Also exit pointer lock if active
             if (document.pointerLockElement === renderer.domElement) {
                 document.exitPointerLock();
             }
         }
         
-        // Close button event listener
+        // Close button event listeners
         document.getElementById('dialogue-close').addEventListener('click', closeDialogue);
+        document.getElementById('mobile-close-dialogue').addEventListener('click', closeDialogue);
+        
+        // Show mobile close button on mobile devices
+        if (isMobile) {
+            document.getElementById('mobile-close-dialogue').style.display = 'block';
+        }
         
         // Set up custom question handlers (elements already declared above)
         
@@ -1933,30 +1940,9 @@ You know about Hamzar's important relationships and can discuss them with wisdom
             }
         });
         
-        // Preload common responses for faster interactions
-        async function preloadCommonResponses() {
-            if (!googleAIReady) return;
-            
-            const commonQuestions = [
-                "How are you?",
-                "What's new?",
-                "Tell me about yourself",
-                "What do you do?",
-                "How's your day?"
-            ];
-            
-            // Preload responses for each character
-            characters.forEach(character => {
-                const characterName = character.userData.name;
-                commonQuestions.forEach(async (question) => {
-                    try {
-                        await generateContent(null, characterName, question);
-                    } catch (error) {
-                        // Silently fail for preloading
-                    }
-                });
-            });
-        }
+        // Simple API calls without rate limiting (like Python)
+        
+        // No preloading to avoid rate limits - just use API when needed
         
         // Mobile touch control functions
         function initMobileControls() {
@@ -2153,8 +2139,7 @@ You know about Hamzar's important relationships and can discuss them with wisdom
         
         // Initialize Google AI when page loads
         initializeGoogleAI().then(() => {
-            // Preload common responses after initialization
-            setTimeout(preloadCommonResponses, 1000);
+            console.log('Google AI ready - API will be called only when needed');
         });
         
         animate(0);
